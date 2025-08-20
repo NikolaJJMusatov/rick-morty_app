@@ -61,44 +61,55 @@ const RickMortyApp: React.FC = () => {
           const epRes = await fetch(
             `https://rickandmortyapi.com/api/episode/${query.episode}`
           );
-          if (!epRes.ok) throw new Error("Эпизод не найден");
-          const epData = await epRes.json();
 
-          const charRequests = epData.characters.map((url: string) =>
-            fetch(url).then((res) => res.json())
-          );
-          charactersData = await Promise.all(charRequests);
+          if (epRes.status === 404) {
+            charactersData = [];
+            setHasMore(false);
+          } else if (!epRes.ok) {
+            throw new Error("Ошибка загрузки эпизода");
+          } else {
+            const epData = await epRes.json();
+            const charRequests = epData.characters.map((url: string) =>
+              fetch(url).then((res) => res.json())
+            );
+            charactersData = await Promise.all(charRequests);
 
-          if (query.name) {
-            charactersData = charactersData.filter((c) =>
-              c.name.toLowerCase().includes(query.name.toLowerCase())
-            );
-          }
-          if (query.status) {
-            charactersData = charactersData.filter(
-              (c) => c.status.toLowerCase() === query.status
-            );
-          }
-          if (query.species) {
-            charactersData = charactersData.filter(
-              (c) => c.species.toLowerCase() === query.species
-            );
-          }
+            if (query.name) {
+              charactersData = charactersData.filter((c) =>
+                c.name.toLowerCase().includes(query.name.toLowerCase())
+              );
+            }
+            if (query.status) {
+              charactersData = charactersData.filter(
+                (c) => c.status.toLowerCase() === query.status
+              );
+            }
+            if (query.species) {
+              charactersData = charactersData.filter(
+                (c) => c.species.toLowerCase() === query.species
+              );
+            }
 
-          setHasMore(false);
+            setHasMore(false);
+          }
         } else {
-
           let url = `https://rickandmortyapi.com/api/character/?page=${page}&`;
           if (query.name) url += `name=${query.name}&`;
           if (query.status) url += `status=${query.status}&`;
           if (query.species) url += `species=${query.species}&`;
 
           const response = await fetch(url);
-          if (!response.ok) throw new Error("Ошибка загрузки");
 
-          const data = await response.json();
-          charactersData = data.results || [];
-          setHasMore(!!data.info.next);
+          if (response.status === 404) {
+            charactersData = [];
+            setHasMore(false);
+          } else if (!response.ok) {
+            throw new Error("Ошибка загрузки персонажей");
+          } else {
+            const data = await response.json();
+            charactersData = data.results || [];
+            setHasMore(!!data.info.next);
+          }
         }
 
         setCharacters((prev) =>
@@ -107,11 +118,14 @@ const RickMortyApp: React.FC = () => {
       } catch (err) {
         if (page === 1) setCharacters([]);
         setHasMore(false);
-        const message = err instanceof Error ? err.message : "Произошла ошибка при загрузке";
-        toast.error(message);
+
+        if (err instanceof Error) {
+          toast.error(err.message);
+        }
       } finally {
         setLoading(false);
       }
+
     };
 
     fetchCharacters();
